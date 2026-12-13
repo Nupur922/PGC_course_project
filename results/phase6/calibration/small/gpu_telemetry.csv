@@ -1,0 +1,14 @@
+workload_id,size_tier,sample_index,elapsed_ms,source,vram_total_mb,vram_used_mb,vram_free_mb,gpu_util_pct,mem_util_pct,temperature_c,power_w,power_limit_w
+matmul_small,small,0,0.000,NVML,16311.00,1450.91,14860.09,2,21,39,10.61,180.00
+matmul_small,small,1,15.965,NVML,16311.00,1462.00,14849.00,2,21,39,10.61,180.00
+matmul_small,small,2,31.587,NVML,16311.00,1462.00,14849.00,2,21,39,10.61,180.00
+matmul_small,small,3,47.374,NVML,16311.00,1462.00,14849.00,2,21,39,10.61,180.00
+matmul_small,small,4,63.399,NVML,16311.00,1472.00,14839.00,2,21,39,10.61,180.00
+matmul_small,small,5,79.313,NVML,16311.00,1564.00,14747.00,2,21,39,10.61,180.00
+matmul_small,small,6,100.220,NVML,16311.00,1564.00,14747.00,2,21,39,10.61,180.00
+conv2d_small,small,0,0.000,NVML,16311.00,1564.00,14747.00,2,21,39,10.61,180.00
+conv2d_small,small,1,15.730,NVML,16311.00,1564.00,14747.00,2,21,39,10.61,180.00
+vecadd_small,small,0,0.000,NVML,16311.00,1564.00,14747.00,2,21,39,10.61,180.00
+vecadd_small,small,1,15.402,NVML,16311.00,1564.00,14747.00,2,21,39,10.61,180.00
+reduction_small,small,0,0.000,NVML,16311.00,1564.00,14747.00,2,21,39,10.61,180.00
+reduction_small,small,1,15.496,NVML,16311.00,1564.00,14747.00,10,8,40,11.10,180.00
