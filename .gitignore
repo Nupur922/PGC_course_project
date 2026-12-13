@@ -1,0 +1,42 @@
+# CMake / C++ / CUDA build artifacts
+build/
+out/
+*.exe
+*.obj
+*.o
+*.lib
+*.a
+*.dll
+*.so
+*.pdb
+*.idb
+*.ilk
+*.exp
+CMakeFiles/
+CMakeCache.txt
+cmake_install.cmake
+
+# Python virtual environments and caches
+.venv/
+dashboard/.venv/
+venv/
+__pycache__/
+**/__pycache__/
+*.py[cod]
+*$py.class
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+
+# Transient runtime outputs & scratch binaries
+results/dashboard_runs/
+out_*.bin
+*.tmp
+*.bak
+
+# IDE / OS metadata
+.vs/
+.vscode/
+.idea/
+Thumbs.db
+.DS_Store
