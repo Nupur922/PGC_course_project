@@ -1,0 +1,21 @@
+﻿==WARNING== Could not determine user home directory for section deployment.
+==WARNING== Using "C:\Program Files\NVIDIA Corporation\Nsight Compute 2026.3.1\target\windows-desktop-win7-x64\..\..\sections" instead.
+==WARNING== See https://docs.nvidia.com/nsight-compute/ProfilingGuide/index.html#faq.
+==PROF== Connected to process 15040 (C:\Users\User\GPU-scheduler\build\gpu_manager.exe)
+==ERROR== ERR_NVGPUCTRPERM - The user does not have permission to access NVIDIA GPU Performance Counters on the target device 0. For instructions on enabling permissions and to get more information see https://developer.nvidia.com/ERR_NVGPUCTRPERM
+==PROF== Disconnected from process 15040
+
+=== Workload Execution Report: vecadd ===
+Workload type          : vecadd
+Dimensions             : 4194304 elements
+Estimated VRAM         : 48.00 MiB (50331648 bytes)
+Peak VRAM used (CUDA)  : 1224.56 MiB
+Warmup / Repetitions   : 0 / 1
+Avg Alloc time         : 0.4162 ms
+Avg H2D transfer       : 6.0424 ms (CUDA Event)
+Avg Kernel time        : 1.1536 ms (CUDA Event, min=1.1536, max=1.1536, stddev=0.0000)
+Avg D2H transfer       : 3.0939 ms (CUDA Event)
+Avg Free time          : 0.4289 ms
+Avg End-to-End time    : 12.1349 ms (stddev=0.0000)
+Kernel attributes      : regs/thread=14, static_smem=0 B, blocks/SM=6, theo_occ=100.0%
+Validation status      : SKIPPED

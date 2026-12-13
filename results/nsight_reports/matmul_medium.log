@@ -1,0 +1,21 @@
+﻿==WARNING== Could not determine user home directory for section deployment.
+==WARNING== Using "C:\Program Files\NVIDIA Corporation\Nsight Compute 2026.3.1\target\windows-desktop-win7-x64\..\..\sections" instead.
+==WARNING== See https://docs.nvidia.com/nsight-compute/ProfilingGuide/index.html#faq.
+==PROF== Connected to process 25884 (C:\Users\User\GPU-scheduler\build\gpu_manager.exe)
+==ERROR== ERR_NVGPUCTRPERM - The user does not have permission to access NVIDIA GPU Performance Counters on the target device 0. For instructions on enabling permissions and to get more information see https://developer.nvidia.com/ERR_NVGPUCTRPERM
+==PROF== Disconnected from process 25884
+
+=== Workload Execution Report: matmul ===
+Workload type          : matmul
+Dimensions             : 1024x1024 * 1024x1024
+Estimated VRAM         : 12.00 MiB (12582912 bytes)
+Peak VRAM used (CUDA)  : 1188.56 MiB
+Warmup / Repetitions   : 0 / 1
+Avg Alloc time         : 0.3529 ms
+Avg H2D transfer       : 1.6071 ms (CUDA Event)
+Avg Kernel time        : 2.6940 ms (CUDA Event, min=2.6940, max=2.6940, stddev=0.0000)
+Avg D2H transfer       : 1.0273 ms (CUDA Event)
+Avg Free time          : 0.4807 ms
+Avg End-to-End time    : 6.6809 ms (stddev=0.0000)
+Kernel attributes      : regs/thread=38, static_smem=2048 B, blocks/SM=6, theo_occ=100.0%
+Validation status      : SKIPPED

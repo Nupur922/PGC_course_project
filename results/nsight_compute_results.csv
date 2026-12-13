@@ -1,0 +1,5 @@
+﻿workload_id,kernel_name,status,sm_throughput_pct,dram_throughput_pct,dram_bandwidth_gb_s,achieved_occupancy_pct,warp_uniform_branch_pct,raw_log_path,notes
+matmul_medium,,ERR_NVGPUCTRPERM,,,,,,results\nsight_reports\matmul_medium.log,NVIDIA GPU Performance Counter permission denied for current user
+conv2d_medium,,ERR_NVGPUCTRPERM,,,,,,results\nsight_reports\conv2d_medium.log,NVIDIA GPU Performance Counter permission denied for current user
+vecadd_medium,,ERR_NVGPUCTRPERM,,,,,,results\nsight_reports\vecadd_medium.log,NVIDIA GPU Performance Counter permission denied for current user
+reduction_medium,,ERR_NVGPUCTRPERM,,,,,,results\nsight_reports\reduction_medium.log,NVIDIA GPU Performance Counter permission denied for current user

@@ -1,0 +1,13 @@
+workload_id,workload_type,size_tier,m,k,n,height,width,kernel_height,kernel_width,num_elements,repetitions
+matmul_small,matmul,small,256,256,256,0,0,0,0,0,10
+matmul_medium,matmul,medium,1024,1024,1024,0,0,0,0,0,10
+matmul_large,matmul,large,2048,2048,2048,0,0,0,0,0,5
+conv2d_small,conv2d,small,0,0,0,256,256,3,3,0,10
+conv2d_medium,conv2d,medium,0,0,0,1024,1024,5,5,0,10
+conv2d_large,conv2d,large,0,0,0,2048,2048,7,7,0,10
+vecadd_small,vecadd,small,0,0,0,0,0,0,0,262144,10
+vecadd_medium,vecadd,medium,0,0,0,0,0,0,0,4194304,10
+vecadd_large,vecadd,large,0,0,0,0,0,0,0,16777216,10
+reduction_small,reduction,small,0,0,0,0,0,0,0,262147,10
+reduction_medium,reduction,medium,0,0,0,0,0,0,0,4194307,10
+reduction_large,reduction,large,0,0,0,0,0,0,0,16777219,10

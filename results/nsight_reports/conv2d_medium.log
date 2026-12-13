@@ -1,0 +1,21 @@
+﻿==WARNING== Could not determine user home directory for section deployment.
+==WARNING== Using "C:\Program Files\NVIDIA Corporation\Nsight Compute 2026.3.1\target\windows-desktop-win7-x64\..\..\sections" instead.
+==WARNING== See https://docs.nvidia.com/nsight-compute/ProfilingGuide/index.html#faq.
+==PROF== Connected to process 13776 (C:\Users\User\GPU-scheduler\build\gpu_manager.exe)
+==ERROR== ERR_NVGPUCTRPERM - The user does not have permission to access NVIDIA GPU Performance Counters on the target device 0. For instructions on enabling permissions and to get more information see https://developer.nvidia.com/ERR_NVGPUCTRPERM
+==PROF== Disconnected from process 13776
+
+=== Workload Execution Report: conv2d ===
+Workload type          : conv2d
+Dimensions             : 1024x1024 * 5x5
+Estimated VRAM         : 8.00 MiB (8388708 bytes)
+Peak VRAM used (CUDA)  : 1184.56 MiB
+Warmup / Repetitions   : 0 / 1
+Avg Alloc time         : 0.6936 ms
+Avg H2D transfer       : 0.9073 ms (CUDA Event)
+Avg Kernel time        : 1.2455 ms (CUDA Event, min=1.2455, max=1.2455, stddev=0.0000)
+Avg D2H transfer       : 0.8659 ms (CUDA Event)
+Avg Free time          : 0.4312 ms
+Avg End-to-End time    : 4.3856 ms (stddev=0.0000)
+Kernel attributes      : regs/thread=42, static_smem=0 B, blocks/SM=5, theo_occ=83.3%
+Validation status      : SKIPPED
