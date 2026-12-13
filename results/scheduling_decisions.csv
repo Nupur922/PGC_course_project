@@ -1,0 +1,11 @@
+step_index,action,workload_a_id,workload_b_id,required_vram_bytes,available_vram_bytes,predicted_seq_ms,predicted_conc_ms,predicted_improvement_pct,predicted_slowdown_a,predicted_slowdown_b,compatibility_score,actual_makespan_ms,actual_slowdown_a,actual_slowdown_b,reason
+0,REJECT_PAIR,matmul_large,conv2d_large,83886276,14319983001,8.695725,8.639411,0.65,1.0112,9.3839,0.1073,0.000000,1.0000,1.0000,"Slowdown limit exceeded (max(1.011, 9.384) > 1.350)"
+1,REJECT_PAIR,matmul_large,vecadd_large,251658240,14319983001,8.803795,9.035027,-2.63,1.0372,11.2631,0.0865,0.000000,1.0000,1.0000,"Slowdown limit exceeded (max(1.037, 11.263) > 1.350)"
+2,REJECT_PAIR,matmul_large,reduction_large,117448724,14319983001,8.573811,8.655437,-0.95,1.0185,31.5325,0.0314,0.000000,1.0000,1.0000,"Slowdown limit exceeded (max(1.019, 31.532) > 1.350)"
+3,REJECT_PAIR,conv2d_large,vecadd_large,234881220,14319983001,0.892224,1.281651,-43.65,1.8121,2.0324,0.3425,0.000000,1.0000,1.0000,"Slowdown limit exceeded (max(1.812, 2.032) > 1.350)"
+4,REJECT_PAIR,conv2d_large,reduction_large,100671704,14319983001,0.662240,0.748742,-13.06,1.2896,2.2847,0.3871,0.000000,1.0000,1.0000,"Slowdown limit exceeded (max(1.290, 2.285) > 1.350)"
+5,REJECT_PAIR,vecadd_large,reduction_large,268443668,14319983001,0.770310,0.773050,-0.36,1.0885,2.5425,0.3919,0.000000,1.0000,1.0000,"Slowdown limit exceeded (max(1.089, 2.542) > 1.350)"
+6,SEQUENTIAL,matmul_large,,50331648,14319983001,8.303648,8.303648,0.00,1.0000,1.0000,0.0000,8.369414,1.0079,1.0000,No eligible compatible partner remaining; execute sequentially
+7,SEQUENTIAL,conv2d_large,,33554628,14319983001,0.392077,0.392077,0.00,1.0000,1.0000,0.0000,0.437568,1.1160,1.0000,No eligible compatible partner remaining; execute sequentially
+8,SEQUENTIAL,vecadd_large,,201326592,14319983001,0.500147,0.500147,0.00,1.0000,1.0000,0.0000,2.661043,5.3205,1.0000,No eligible compatible partner remaining; execute sequentially
+9,SEQUENTIAL,reduction_large,,67117076,14319983001,0.270163,0.270163,0.00,1.0000,1.0000,0.0000,0.247571,0.9164,1.0000,No eligible compatible partner remaining; execute sequentially

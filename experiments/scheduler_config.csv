@@ -1,0 +1,5 @@
+workload_id,workload_type,size_tier,m,k,n,height,width,kernel_height,kernel_width,num_elements,repetitions
+matmul_large,matmul,large,2048,2048,2048,0,0,0,0,0,5
+conv2d_large,conv2d,large,0,0,0,2048,2048,7,7,0,5
+vecadd_large,vecadd,large,0,0,0,0,0,0,0,16777216,5
+reduction_large,reduction,large,0,0,0,0,0,0,0,16777219,5
