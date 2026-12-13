@@ -1,0 +1,5 @@
+workload_id,size_tier,sample_index,elapsed_ms,source,vram_total_mb,vram_used_mb,vram_free_mb,gpu_util_pct,mem_util_pct,temperature_c,power_w,power_limit_w
+p6_small_heuristic,heuristic,0,0.000,NVML,16311.00,1600.00,14711.00,10,2,44,34.53,180.00
+p6_small_heuristic,heuristic,1,15.150,NVML,16311.00,1600.00,14711.00,10,2,44,34.53,180.00
+p6_small_heuristic,heuristic,2,30.947,NVML,16311.00,1604.00,14707.00,10,2,44,34.53,180.00
+p6_small_heuristic,heuristic,3,46.652,NVML,16311.00,1600.00,14711.00,10,2,44,34.53,180.00

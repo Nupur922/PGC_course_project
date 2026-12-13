@@ -1,0 +1,6 @@
+workload_id,size_tier,sample_index,elapsed_ms,source,vram_total_mb,vram_used_mb,vram_free_mb,gpu_util_pct,mem_util_pct,temperature_c,power_w,power_limit_w
+p6_small_concurrent,concurrent,0,0.000,NVML,16311.00,1600.00,14711.00,71,7,44,35.81,180.00
+p6_small_concurrent,concurrent,1,15.863,NVML,16311.00,1606.00,14705.00,71,7,44,35.81,180.00
+p6_small_concurrent,concurrent,2,31.154,NVML,16311.00,1600.00,14711.00,71,7,44,35.81,180.00
+p6_small_concurrent,concurrent,3,47.254,NVML,16311.00,1600.00,14711.00,71,7,44,35.81,180.00
+p6_small_concurrent,concurrent,4,63.614,NVML,16311.00,1600.00,14711.00,10,2,44,34.53,180.00
