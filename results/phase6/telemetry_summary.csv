@@ -1,0 +1,10 @@
+tier,strategy,sample_count,duration_ms,gpu_util_avg_pct,gpu_util_max_pct,mem_util_avg_pct,vram_used_peak_mb,power_avg_w,power_max_w,temp_avg_c
+small,sequential,4,47.383,71.00,71.0,7.00,1602.00,35.81,35.81,44.00
+small,concurrent,5,63.614,58.80,71.0,6.00,1606.00,35.55,35.81,44.00
+small,heuristic,4,46.652,10.00,10.0,2.00,1604.00,34.53,34.53,44.00
+medium,sequential,33,508.368,10.18,16.0,1.64,1612.69,33.65,33.75,44.00
+medium,concurrent,73,770.212,33.67,50.0,3.67,1688.00,33.69,35.46,44.63
+medium,heuristic,45,645.801,45.02,64.0,4.44,1622.69,35.37,35.46,44.00
+large,sequential,211,3293.242,9.35,72.0,0.86,1756.82,32.84,40.49,44.45
+large,concurrent,257,3930.981,31.44,76.0,2.41,1905.57,37.26,45.94,45.75
+large,heuristic,216,3383.908,9.33,67.0,1.73,1756.07,32.77,38.84,44.14
