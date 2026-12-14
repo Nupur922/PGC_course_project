@@ -367,6 +367,7 @@ def run_scheduler_experiment(
     min_improvement: float = 5.0,
     vram_margin: float = 0.10,
     metric: str = "kernel",
+    zero_cal: bool = False,
     exe_path: Path = DEFAULT_EXE_PATH,
     timeout_s: int = 180,
 ) -> SubprocessExecutionResult:
@@ -396,7 +397,7 @@ def run_scheduler_experiment(
             stderr="",
             error_message=f"Configuration CSV missing: {cfg_csv}",
         )
-    if strategy == "heuristic" and (not prof_csv.exists() or not compat_csv.exists()):
+    if strategy == "heuristic" and not zero_cal and (not prof_csv.exists() or not compat_csv.exists()):
         return SubprocessExecutionResult(
             ok=False,
             run_id=run_id,
@@ -430,7 +431,7 @@ def run_scheduler_experiment(
     ]
     if prof_csv.exists():
         cmd.extend(["--profile-csv", str(prof_csv)])
-    if compat_csv.exists() and strategy == "heuristic":
+    if compat_csv.exists() and strategy == "heuristic" and not zero_cal:
         cmd.extend(["--compat-csv", str(compat_csv)])
     if not enable_telemetry:
         cmd.append("--no-telemetry")
@@ -445,6 +446,8 @@ def run_scheduler_experiment(
             "--vram-margin",
             f"{vram_margin:.4f}",
         ])
+        if zero_cal:
+            cmd.append("--zero-cal")
 
     return _run_locked_subprocess(cmd, run_id=run_id, timeout_s=timeout_s, output_dir=out_dir)
 
@@ -458,6 +461,7 @@ def run_all_scheduler_comparisons(
     min_improvement: float = 5.0,
     vram_margin: float = 0.10,
     metric: str = "kernel",
+    zero_cal: bool = False,
     exe_path: Path = DEFAULT_EXE_PATH,
 ) -> Dict[str, SubprocessExecutionResult]:
     """Runs Sequential, Concurrent, and Heuristic schedulers sequentially under identical settings."""
@@ -473,6 +477,7 @@ def run_all_scheduler_comparisons(
             min_improvement=min_improvement,
             vram_margin=vram_margin,
             metric=metric,
+            zero_cal=zero_cal,
             exe_path=exe_path,
         )
         results[strat] = res
@@ -653,6 +658,7 @@ def run_custom_scheduler_experiment(
     min_improvement: float = 5.0,
     vram_margin: float = 0.10,
     metric: str = "kernel",
+    zero_cal: bool = False,
     shared_inputs_dir: Optional[Path] = None,
     shared_input_paths: Optional[Dict[str, Any]] = None,
     shared_calibration_dir: Optional[Path] = None,
@@ -709,6 +715,7 @@ def run_custom_scheduler_experiment(
             "min_improvement": min_improvement,
             "vram_margin": vram_margin,
             "metric": metric,
+            "zero_cal": zero_cal,
             "vram_check": vram_info,
         },
     )
@@ -768,7 +775,7 @@ def run_custom_scheduler_experiment(
     ]
     if prof_csv is not None and prof_csv.exists():
         cmd.extend(["--profile-csv", str(prof_csv)])
-    if compat_csv is not None and compat_csv.exists() and strategy == "heuristic":
+    if compat_csv is not None and compat_csv.exists() and strategy == "heuristic" and not (zero_cal and not calibrate):
         cmd.extend(["--compat-csv", str(compat_csv)])
     if not enable_telemetry:
         cmd.append("--no-telemetry")
@@ -783,6 +790,8 @@ def run_custom_scheduler_experiment(
             "--vram-margin",
             f"{vram_margin:.4f}",
         ])
+        if zero_cal:
+            cmd.append("--zero-cal")
 
     return _run_locked_subprocess(cmd, run_id=run_id, timeout_s=timeout_s, output_dir=out_dir)
 
@@ -797,6 +806,7 @@ def run_custom_scheduler_comparison(
     min_improvement: float = 5.0,
     vram_margin: float = 0.10,
     metric: str = "kernel",
+    zero_cal: bool = False,
     available_vram_bytes: Optional[int] = None,
     exe_path: Path = DEFAULT_EXE_PATH,
 ) -> Dict[str, SubprocessExecutionResult]:
@@ -844,6 +854,7 @@ def run_custom_scheduler_comparison(
             min_improvement=min_improvement,
             vram_margin=vram_margin,
             metric=metric,
+            zero_cal=zero_cal,
             shared_inputs_dir=inputs_dir,
             shared_input_paths=shared_input_paths,
             shared_calibration_dir=cal_dir,

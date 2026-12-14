@@ -5,6 +5,7 @@ from __future__ import annotations
 import streamlit as st
 
 from backend.config import DEFAULT_EXE_PATH, WORKLOAD_SPECS
+from backend.continuous_agent import get_continuous_agent
 from backend.gpu_monitor import poll_live_telemetry, query_cuda_device_info
 from backend.result_loader import load_latest_ctest_status
 from components.metric_cards import render_kpi_card, render_workload_card
@@ -17,6 +18,19 @@ def render() -> None:
         st.caption(
             "Performance-Aware GPU Workload Co-location and Execution Management — Single Physical GPU (NVIDIA GeForce RTX 5060 Ti 16 GB)"
         )
+
+        agent_snap = get_continuous_agent().snapshot()
+        if agent_snap["state"] != "IDLE":
+            st.markdown(
+                f"<div style='margin-bottom:8px;'>"
+                f"<span class='dash-badge {'badge-live' if agent_snap['state'] in {'RUNNING', 'COMPLETED'} else 'badge-info'}'>"
+                f"AGENT {agent_snap['state']}</span> &nbsp; "
+                f"<span style='font-size:12.5px;color:var(--text-muted);'>"
+                f"Batch {agent_snap['current_batch']}/{agent_snap['max_batches']} | Phase: {agent_snap['current_phase']} | "
+                f"Completed: {agent_snap['totals']['batches_done']} (Compare Schedulers -> Continuous Workload Agent)"
+                f"</span></div>",
+                unsafe_allow_html=True,
+            )
 
         live_tel = poll_live_telemetry(0)
         cuda_info = query_cuda_device_info(DEFAULT_EXE_PATH)

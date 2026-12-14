@@ -654,6 +654,12 @@ def _render_multi_suite_tab() -> None:
         min_imp = float(h2.number_input("Min Gain (%)", 0.0, 50.0, float(DEFAULT_HEURISTIC_POLICY["min_improvement"]), 0.5, key="t2_mi"))
         vram_margin = float(h3.number_input("VRAM Margin", 0.0, 0.90, float(DEFAULT_HEURISTIC_POLICY["vram_margin"]), 0.05, key="t2_vm"))
         metric_target = h4.selectbox("Target Metric", ["kernel", "end_to_end"], index=0, key="t2_met")
+        use_zero_cal = st.checkbox(
+            "Zero-Calibration Predictor (Skip pairwise calibration for unseen shapes)",
+            value=False,
+            key="t2_zcal",
+            help="Predicts contention from CUDA kernel attributes & SM waves instead of pre-running pairwise calibration.",
+        )
 
     with st.container(key="action_dock_custom_cmp"):
         btn1, btn2, btn3, btn4 = st.columns([1, 1, 1, 1.35])
@@ -667,11 +673,12 @@ def _render_multi_suite_tab() -> None:
                 warmup=warmup,
                 reps=reps,
                 enable_telemetry=enable_tel,
-                calibrate=calibrate,
+                calibrate=(calibrate and not use_zero_cal),
                 max_slowdown=max_slowdown,
                 min_improvement=min_imp,
                 vram_margin=vram_margin,
                 metric=metric_target,
+                zero_cal=use_zero_cal,
             )
         cur = st.session_state.get("custom_suite_results", {})
         cur[strat_key] = res
@@ -690,11 +697,12 @@ def _render_multi_suite_tab() -> None:
                 warmup=warmup,
                 reps=reps,
                 enable_telemetry=enable_tel,
-                calibrate=calibrate,
+                calibrate=(calibrate and not use_zero_cal),
                 max_slowdown=max_slowdown,
                 min_improvement=min_imp,
                 vram_margin=vram_margin,
                 metric=metric_target,
+                zero_cal=use_zero_cal,
             )
         st.session_state["custom_suite_results"] = all_res
 

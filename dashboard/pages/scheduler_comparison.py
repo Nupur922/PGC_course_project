@@ -15,6 +15,7 @@ from backend.executor import (
 )
 from components.charts import fig_live_scheduler_bars, fig_live_slowdown_bars
 from components.status import badge_html, render_provenance_banner
+from pages.agent_view import render_continuous_agent_tab
 
 
 def _render_single_run_details(label: str, res: SubprocessExecutionResult) -> None:
@@ -61,12 +62,7 @@ def _render_single_run_details(label: str, res: SubprocessExecutionResult) -> No
             st.code(res.stdout, language="text")
 
 
-def render() -> None:
-    st.title("Compare Schedulers")
-    st.caption(
-        "Run Sequential, Uncontrolled Concurrent, and Performance-Aware Heuristic schedulers live on the RTX 5060 Ti."
-    )
-
+def _render_manual_comparison_tab() -> None:
     if not DEFAULT_EXE_PATH.exists():
         render_provenance_banner(
             "UNAVAILABLE",
@@ -115,6 +111,12 @@ def render() -> None:
                 step=0.05,
             )
             metric_target = h4.selectbox("Target Metric", ["kernel", "end_to_end"], index=0)
+            use_zero_cal = st.checkbox(
+                "Zero-Calibration Predictor (Use static CUDA kernel/SM model instead of compatibility CSV)",
+                value=False,
+                key="sc_zcal",
+                help="Predicts pairwise contention directly from CUDA Occupancy, SM wave count, and Arithmetic Intensity with zero prior calibration.",
+            )
 
     with right_col:
         st.markdown(
@@ -160,6 +162,7 @@ def render() -> None:
                 min_improvement=float(min_improvement),
                 vram_margin=float(vram_margin),
                 metric=metric_target,
+                zero_cal=bool(use_zero_cal),
             )
         if "live_scheduler_runs" not in st.session_state:
             st.session_state["live_scheduler_runs"] = {}
@@ -189,6 +192,7 @@ def render() -> None:
                     min_improvement=float(min_improvement),
                     vram_margin=float(vram_margin),
                     metric=metric_target,
+                    zero_cal=bool(use_zero_cal),
                 )
             st.session_state["live_scheduler_runs"] = all_res
 
@@ -257,3 +261,15 @@ def render() -> None:
     ]:
         if key in runs:
             _render_single_run_details(title, runs[key])
+
+
+def render() -> None:
+    st.title("Compare Schedulers")
+    st.caption(
+        "Run Sequential, Uncontrolled Concurrent, and Performance-Aware Heuristic schedulers manually or via the autonomous Continuous Workload Agent."
+    )
+    tab_manual, tab_agent = st.tabs(["Manual Scheduler Comparison", "Continuous Workload Agent"])
+    with tab_manual:
+        _render_manual_comparison_tab()
+    with tab_agent:
+        render_continuous_agent_tab()

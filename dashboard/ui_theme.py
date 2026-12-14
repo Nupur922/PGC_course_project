@@ -468,6 +468,7 @@ def apply_ui_theme() -> None:
         .st-key-action_dock_live,
         .st-key-action_dock_run,
         .st-key-action_dock_compare,
+        .st-key-action_dock_agent,
         .st-key-action_dock_custom,
         .st-key-action_dock_custom_cmp {{
             position: sticky;
@@ -914,6 +915,53 @@ def apply_ui_theme() -> None:
             .st-key-download_group div[data-testid="stDownloadButton"] button {{
                 width: 100% !important;
                 min-width: 0 !important;
+            }}
+        }}
+
+        /* Autonomous Agent Pipeline Stepper & Live Stream Terminal */
+        .agent-stepper {{
+            display: grid;
+            grid-template-columns: repeat(6, minmax(0, 1fr));
+            gap: 8px;
+            margin: 10px 0 14px 0;
+        }}
+        .agent-step {{
+            border: 1px solid var(--border);
+            background: var(--bg-card);
+            border-radius: 10px;
+            padding: 8px 10px;
+            text-align: center;
+            font-size: 11px;
+            font-weight: 700;
+            letter-spacing: 0.04em;
+            text-transform: uppercase;
+            color: var(--text-muted);
+        }}
+        .agent-step-active {{
+            border-color: var(--teal);
+            background: var(--success-bg);
+            color: var(--navy);
+            box-shadow: 0 2px 8px {p["card_shadow"]};
+        }}
+        .agent-step-done {{
+            border-color: var(--mint);
+            background: var(--table-head);
+            color: var(--success-text);
+        }}
+        .agent-terminal {{
+            background: var(--terminal-bg);
+            color: var(--mint);
+            border-radius: 10px;
+            padding: 12px 14px;
+            font-family: 'JetBrains Mono', Consolas, monospace;
+            font-size: 12px;
+            line-height: 1.55;
+            max-height: 310px;
+            overflow-y: auto;
+        }}
+        @media (max-width: 1000px) {{
+            .agent-stepper {{
+                grid-template-columns: repeat(3, minmax(0, 1fr));
             }}
         }}
         </style>

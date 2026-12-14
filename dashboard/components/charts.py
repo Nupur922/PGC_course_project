@@ -403,3 +403,67 @@ def fig_custom_vector_plot(
             go.Scatter(x=xs, y=vec_out[:limit], mode="lines+markers", name="GPU Output C", line=dict(color=PALETTE["teal"], width=2.5), marker=dict(size=5))
         )
     return _apply_layout(fig, f"{title}{suffix}", "Value", "Element Index")
+
+
+def fig_agent_makespan_timeline(batch_df: pd.DataFrame) -> go.Figure:
+    """Plots live batch kernel makespan across autonomous agent arrivals."""
+    fig = go.Figure()
+    if batch_df.empty:
+        return _apply_layout(fig, "Agent Batch Kernel Makespan (ms)", "Kernel Makespan (ms)", "Batch #")
+
+    xs = batch_df["batch"].tolist()
+    for col, label, color in [
+        ("seq_kernel_ms", "Sequential", STRATEGY_COLORS["sequential"]),
+        ("conc_kernel_ms", "Concurrent", STRATEGY_COLORS["concurrent"]),
+        ("heur_kernel_ms", "Heuristic", STRATEGY_COLORS["heuristic"]),
+    ]:
+        if col in batch_df.columns and batch_df[col].notna().any():
+            fig.add_trace(
+                go.Scatter(
+                    x=xs,
+                    y=batch_df[col],
+                    mode="lines+markers",
+                    name=label,
+                    line=dict(color=color, width=2.4),
+                    marker=dict(size=7),
+                )
+            )
+    fig = _apply_layout(fig, "Agent Batch Kernel Makespan Over Time", "Kernel Makespan (ms)", "Agent Batch #")
+    fig.update_xaxes(dtick=1)
+    return fig
+
+
+def fig_agent_slowdown_timeline(batch_df: pd.DataFrame, slowdown_limit: float) -> go.Figure:
+    """Plots live worst-case kernel slowdown per batch alongside the adaptive slowdown guard."""
+    fig = go.Figure()
+    if batch_df.empty:
+        return _apply_layout(fig, "Agent Contention Guard (Max Kernel Slowdown)", "Max Slowdown (x)", "Batch #")
+
+    xs = batch_df["batch"].tolist()
+    for col, label, color in [
+        ("seq_max_slowdown", "Sequential", STRATEGY_COLORS["sequential"]),
+        ("conc_max_slowdown", "Concurrent", STRATEGY_COLORS["concurrent"]),
+        ("heur_max_slowdown", "Heuristic", STRATEGY_COLORS["heuristic"]),
+    ]:
+        if col in batch_df.columns and batch_df[col].notna().any():
+            fig.add_trace(
+                go.Scatter(
+                    x=xs,
+                    y=batch_df[col],
+                    mode="lines+markers",
+                    name=label,
+                    line=dict(color=color, width=2.4),
+                    marker=dict(size=7),
+                )
+            )
+    fig.add_hline(
+        y=float(slowdown_limit),
+        line_dash="dash",
+        line_color=PALETTE["orange"],
+        annotation_text=f"Guard ({slowdown_limit:.2f}x)",
+        annotation_position="top left",
+    )
+    fig.add_hline(y=1.0, line_dash="dot", line_color=PALETTE["text_muted"])
+    fig = _apply_layout(fig, "Live Tail-Latency Protection Across Batches", "Max Kernel Slowdown (x)", "Agent Batch #")
+    fig.update_xaxes(dtick=1)
+    return fig
