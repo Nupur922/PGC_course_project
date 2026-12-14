@@ -41,6 +41,7 @@ void print_help() {
               << "  --no-telemetry           Disable NVML periodic telemetry during ExecutionManager runs\n"
               << "  --profile-csv <csv>      Explicit solo profiling CSV path for heuristic/concurrent runs\n"
               << "  --compat-csv <csv>       Explicit compatibility matrix CSV path for heuristic runs\n"
+              << "  --zero-cal               Enable Zero-Calibration analytical contention predictor for uncalibrated pairs\n"
               << "  --custom-calibrate       Measure solo & pairwise baselines into <output-dir>/calibration before --exec\n"
               << "  --compare                Run pairwise matrix + sequential + concurrent + heuristic comparison\n"
               << "  --metric <boundary>      Heuristic optimization target: kernel or end_to_end (default: kernel)\n"
@@ -483,6 +484,8 @@ int main(int argc, char** argv) {
                 heuristic_policy.min_makespan_improvement_pct = std::stod(require_value(arg));
             } else if (arg == "--vram-margin") {
                 heuristic_policy.vram_safety_margin_fraction = std::stod(require_value(arg));
+            } else if (arg == "--zero-cal") {
+                heuristic_policy.enable_zero_cal_fallback = true;
             } else if (arg == "--config") {
                 config_csv_path = require_value(arg);
             } else if (arg == "--suite") {
@@ -638,7 +641,9 @@ int main(int argc, char** argv) {
                     : profile_csv_override;
             exec_opts.scheduler_options.compatibility_csv_path =
                 compat_csv_override.empty()
-                    ? (std::filesystem::path(output_dir) / "compatibility_matrix.csv").string()
+                    ? (heuristic_policy.enable_zero_cal_fallback && !custom_calibrate
+                           ? std::string()
+                           : (std::filesystem::path(output_dir) / "compatibility_matrix.csv").string())
                     : compat_csv_override;
 
             std::vector<gpu_mgr::SoloBaselineEntry> custom_baselines;
@@ -698,7 +703,9 @@ int main(int argc, char** argv) {
                     : profile_csv_override;
             sched_opts.compatibility_csv_path =
                 compat_csv_override.empty()
-                    ? (std::filesystem::path(output_dir) / "compatibility_matrix.csv").string()
+                    ? (heuristic_policy.enable_zero_cal_fallback
+                           ? std::string()
+                           : (std::filesystem::path(output_dir) / "compatibility_matrix.csv").string())
                     : compat_csv_override;
 
             if (run_compare) {

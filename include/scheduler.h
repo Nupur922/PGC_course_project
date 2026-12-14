@@ -54,6 +54,25 @@ struct HeuristicPolicy {
     double min_makespan_improvement_pct = 5.0;
     double vram_safety_margin_fraction = 0.10;
     OptimizationMetric metric_target = OptimizationMetric::KernelTime;
+    bool enable_zero_cal_fallback = false;
+};
+
+/**
+ * @brief Deterministic analytical contention prediction for an uncalibrated workload pair.
+ */
+struct ZeroCalPairPrediction {
+    double sm_waves_a = 0.0;
+    double sm_waves_b = 0.0;
+    double arithmetic_intensity_a = 0.0;
+    double arithmetic_intensity_b = 0.0;
+    double duration_asymmetry = 1.0;
+    double predicted_seq_ms = 0.0;
+    double predicted_conc_ms = 0.0;
+    double predicted_slowdown_a = 1.0;
+    double predicted_slowdown_b = 1.0;
+    double predicted_improvement_pct = 0.0;
+    double compatibility_score = 0.0;
+    std::string explanation;
 };
 
 /**
@@ -301,6 +320,16 @@ public:
         const std::vector<WorkloadProfileConfig>& workloads,
         std::size_t available_vram_bytes,
         std::vector<std::vector<std::size_t>>& out_groups) const;
+
+    /**
+     * @brief Predicts pairwise contention and makespan analytically without running
+     *        prior pairwise calibration benchmarks (Zero-Calibration Predictor).
+     */
+    static ZeroCalPairPrediction predict_pair_zero_cal(
+        const IWorkload& workload_a,
+        const IWorkload& workload_b,
+        const HeuristicPolicy& policy,
+        int device_index = 0);
 
     ScheduleExecutionSummary execute(
         const std::vector<WorkloadProfileConfig>& workloads,

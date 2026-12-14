@@ -1,8 +1,11 @@
 #include "scheduler.h"
 #include "scheduler_common.h"
 
+#include <cuda_runtime.h>
+
 #include <algorithm>
 #include <chrono>
+#include <cmath>
 #include <filesystem>
 #include <fstream>
 #include <iomanip>
@@ -52,6 +55,133 @@ MatchedPairInfo find_pair_record(
 
 }  // namespace
 
+ZeroCalPairPrediction HeuristicScheduler::predict_pair_zero_cal(
+    const IWorkload& workload_a,
+    const IWorkload& workload_b,
+    const HeuristicPolicy& policy,
+    int device_index) {
+    cudaDeviceProp prop{};
+    CUDA_CHECK(cudaGetDeviceProperties(&prop, device_index));
+    const int sm_count = (prop.multiProcessorCount > 0) ? prop.multiProcessorCount : 1;
+
+    const KernelResourceProfile ka = workload_a.query_kernel_resources(device_index);
+    const KernelResourceProfile kb = workload_b.query_kernel_resources(device_index);
+
+    const double wave_cap_a = static_cast<double>(sm_count * (std::max)(1, ka.max_active_blocks_per_sm));
+    const double wave_cap_b = static_cast<double>(sm_count * (std::max)(1, kb.max_active_blocks_per_sm));
+    const double waves_a = static_cast<double>(ka.grid_blocks) / wave_cap_a;
+    const double waves_b = static_cast<double>(kb.grid_blocks) / wave_cap_b;
+
+    const double ai_a = (ka.estimated_global_bytes > 0.0)
+                            ? (ka.estimated_flops / ka.estimated_global_bytes)
+                            : 0.0;
+    const double ai_b = (kb.estimated_global_bytes > 0.0)
+                            ? (kb.estimated_flops / kb.estimated_global_bytes)
+                            : 0.0;
+
+    // Analytical roofline work proxies calibrated solely to device-class throughput scales
+    // Compute scale ~2.0 TFLOP/s (2e9 FLOP/ms), DRAM scale ~400 GB/s (4e8 B/ms)
+    const double raw_k_a = (std::max)(ka.estimated_flops / 2.0e9, ka.estimated_global_bytes / 4.0e8);
+    const double raw_k_b = (std::max)(kb.estimated_flops / 2.0e9, kb.estimated_global_bytes / 4.0e8);
+    constexpr double kLaunchFloorMs = 0.015;
+    const double tau_k_a = raw_k_a + kLaunchFloorMs;
+    const double tau_k_b = raw_k_b + kLaunchFloorMs;
+
+    const double long_tau = (std::max)(tau_k_a, tau_k_b);
+    const double short_tau = (std::min)(tau_k_a, tau_k_b);
+    const double asym = long_tau / (std::max)(1e-4, short_tau);
+
+    const bool use_e2e = (policy.metric_target == OptimizationMetric::EndToEndTime);
+    const double bytes_a = static_cast<double>(workload_a.estimated_vram_bytes());
+    const double bytes_b = static_cast<double>(workload_b.estimated_vram_bytes());
+
+    ZeroCalPairPrediction pred;
+    pred.sm_waves_a = waves_a;
+    pred.sm_waves_b = waves_b;
+    pred.arithmetic_intensity_a = ai_a;
+    pred.arithmetic_intensity_b = ai_b;
+    pred.duration_asymmetry = asym;
+
+    if (use_e2e) {
+        // Pageable PCIe transfer proxy (~6 GB/s = 6e6 B/ms) + alloc/launch fixed floor (0.35 ms)
+        const double e2e_a = tau_k_a + (bytes_a / 6.0e6) + 0.35;
+        const double e2e_b = tau_k_b + (bytes_b / 6.0e6) + 0.35;
+        pred.predicted_seq_ms = e2e_a + e2e_b;
+
+        const double pair_mb = (bytes_a + bytes_b) / (1024.0 * 1024.0);
+        if (prop.asyncEngineCount <= 1 && pair_mb > 12.0) {
+            // Single async DMA engine serializes large pageable H2D/D2H transfers
+            pred.predicted_slowdown_a = (e2e_a <= e2e_b) ? 2.20 : 1.30;
+            pred.predicted_slowdown_b = (e2e_b < e2e_a) ? 2.20 : 1.30;
+            pred.predicted_conc_ms = pred.predicted_seq_ms * 0.98;
+            pred.explanation = "[Zero-Cal] Single copy engine serializes >12 MiB E2E transfers";
+        } else {
+            // Modest E2E buffers overlap host alloc/driver setup overhead cleanly
+            pred.predicted_slowdown_a = 1.18;
+            pred.predicted_slowdown_b = 1.18;
+            pred.predicted_conc_ms = (std::max)(e2e_a, e2e_b) + 0.35 * (std::min)(e2e_a, e2e_b);
+            pred.explanation = "[Zero-Cal] Small E2E footprint overlaps host alloc/launch overhead";
+        }
+    } else {
+        pred.predicted_seq_ms = tau_k_a + tau_k_b;
+        const double heavy_waves = (tau_k_a >= tau_k_b) ? waves_a : waves_b;
+        const bool both_dram_bound = (ai_a < 1.5 && ai_b < 1.5);
+        const bool same_compute_saturated = (ai_a >= 2.0 && ai_b >= 2.0 && waves_a > 2.5 && waves_b > 2.5);
+        const bool micro_kernel_barrier_dominated = ((std::min)(raw_k_a, raw_k_b) < 0.0020);
+
+        if (micro_kernel_barrier_dominated) {
+            const bool a_tiny = (raw_k_a <= raw_k_b);
+            pred.predicted_slowdown_a = a_tiny ? 1.85 : 1.05;
+            pred.predicted_slowdown_b = a_tiny ? 1.05 : 1.85;
+            pred.predicted_conc_ms = pred.predicted_seq_ms * 1.15;
+            pred.explanation = "[Zero-Cal] Sub-2us micro-kernel dominated by CUDA stream barrier latency";
+        } else if (heavy_waves > 5.0 && asym > 3.5) {
+            const double blocked_slow =
+                (std::min)(35.0, 1.25 + 0.55 * asym * (std::min)(1.0, heavy_waves / 8.0));
+            const bool a_longer = (tau_k_a >= tau_k_b);
+            pred.predicted_slowdown_a = a_longer ? 1.04 : blocked_slow;
+            pred.predicted_slowdown_b = a_longer ? blocked_slow : 1.04;
+            pred.predicted_conc_ms = long_tau * 1.02 + 0.15 * short_tau;
+            std::ostringstream oss;
+            oss << std::fixed << std::setprecision(1)
+                << "[Zero-Cal] SM wave saturation (" << heavy_waves << " waves) + "
+                << asym << "x asymmetry blocks short kernel";
+            pred.explanation = oss.str();
+        } else if (both_dram_bound && (waves_a + waves_b) > 10.0) {
+            const double bw_pen = 1.55 + 0.10 * (std::min)(6.0, (waves_a + waves_b) / 20.0);
+            pred.predicted_slowdown_a = 1.20;
+            pred.predicted_slowdown_b = bw_pen;
+            pred.predicted_conc_ms = pred.predicted_seq_ms * 1.04;
+            pred.explanation = "[Zero-Cal] Both kernels DRAM-bandwidth-bound (AI < 1.5) -> bus contention";
+        } else if (same_compute_saturated || ((waves_a + waves_b) > 40.0 && (std::min)(waves_a, waves_b) > 4.0)) {
+            pred.predicted_slowdown_a = 1.45;
+            pred.predicted_slowdown_b = 1.65;
+            pred.predicted_conc_ms = pred.predicted_seq_ms * 1.01;
+            pred.explanation = "[Zero-Cal] Combined multi-wave grid footprint oversubscribes all SMs";
+        } else {
+            // Complementary AI or low wave saturation -> safe co-location window
+            pred.predicted_slowdown_a = 1.10;
+            pred.predicted_slowdown_b = 1.15;
+            pred.predicted_conc_ms = long_tau + 0.65 * short_tau;
+            std::ostringstream oss;
+            oss << std::fixed << std::setprecision(2)
+                << "[Zero-Cal] Complementary AI (" << ai_a << " vs " << ai_b
+                << " FLOP/B) & bounded waves -> co-location predicted beneficial";
+            pred.explanation = oss.str();
+        }
+    }
+
+    pred.predicted_improvement_pct =
+        (pred.predicted_seq_ms > 0.0)
+            ? (((pred.predicted_seq_ms - pred.predicted_conc_ms) / pred.predicted_seq_ms) * 100.0)
+            : 0.0;
+    const double max_s = (std::max)(pred.predicted_slowdown_a, pred.predicted_slowdown_b);
+    if (pred.predicted_conc_ms > 0.0 && max_s > 0.0) {
+        pred.compatibility_score = (pred.predicted_seq_ms / pred.predicted_conc_ms) / max_s;
+    }
+    return pred;
+}
+
 std::vector<SchedulingDecisionRecord> HeuristicScheduler::plan_decisions(
     const std::vector<WorkloadProfileConfig>& workloads,
     std::size_t available_vram_bytes,
@@ -69,6 +199,8 @@ std::vector<SchedulingDecisionRecord> HeuristicScheduler::plan_decisions(
     out_groups.clear();
     const std::size_t n = workloads.size();
 
+    std::vector<std::unique_ptr<IWorkload>> instances;
+    instances.reserve(n);
     std::vector<std::string> dims(n);
     std::vector<std::size_t> vrams(n, 0);
     for (std::size_t i = 0; i < n; ++i) {
@@ -81,6 +213,7 @@ std::vector<SchedulingDecisionRecord> HeuristicScheduler::plan_decisions(
                 << "': required " << vrams[i] << " bytes, available " << available_vram_bytes << " bytes.";
             throw std::runtime_error(oss.str());
         }
+        instances.push_back(std::move(inst));
     }
 
     const std::size_t usable_vram = static_cast<std::size_t>(
@@ -127,28 +260,46 @@ std::vector<SchedulingDecisionRecord> HeuristicScheduler::plan_decisions(
                     continue;
                 }
 
-                if (!match.found || match.record == nullptr) {
+                double pred_seq = 0.0;
+                double pred_conc = 0.0;
+                double pred_imp = 0.0;
+                double slow_a = 1.0;
+                double slow_b = 1.0;
+                double score = 0.0;
+                std::string source_note;
+
+                if (match.found && match.record != nullptr) {
+                    const auto& r = *match.record;
+                    const bool use_e2e = (policy_.metric_target == OptimizationMetric::EndToEndTime);
+
+                    pred_seq = use_e2e ? r.seq_pair_e2e_makespan_ms : r.seq_pair_kernel_makespan_ms;
+                    pred_conc = use_e2e ? r.conc_pair_e2e_makespan_ms : r.conc_pair_kernel_makespan_ms;
+                    pred_imp =
+                        use_e2e ? r.e2e_makespan_improvement_pct : r.kernel_makespan_improvement_pct;
+                    slow_a =
+                        use_e2e ? (match.swapped ? r.e2e_slowdown_b : r.e2e_slowdown_a)
+                                : (match.swapped ? r.kernel_slowdown_b : r.kernel_slowdown_a);
+                    slow_b =
+                        use_e2e ? (match.swapped ? r.e2e_slowdown_a : r.e2e_slowdown_b)
+                                : (match.swapped ? r.kernel_slowdown_a : r.kernel_slowdown_b);
+                    score =
+                        use_e2e ? r.e2e_compatibility_score : r.kernel_compatibility_score;
+                } else if (policy_.enable_zero_cal_fallback) {
+                    const ZeroCalPairPrediction zpred =
+                        predict_pair_zero_cal(*instances[i], *instances[j], policy_, 0);
+                    pred_seq = zpred.predicted_seq_ms;
+                    pred_conc = zpred.predicted_conc_ms;
+                    pred_imp = zpred.predicted_improvement_pct;
+                    slow_a = zpred.predicted_slowdown_a;
+                    slow_b = zpred.predicted_slowdown_b;
+                    score = zpred.compatibility_score;
+                    source_note = zpred.explanation;
+                } else {
                     cand.action = "REJECT_PAIR";
                     cand.reason = "No measured compatibility record for pair";
                     round_rejections.push_back(std::move(cand));
                     continue;
                 }
-
-                const auto& r = *match.record;
-                const bool use_e2e = (policy_.metric_target == OptimizationMetric::EndToEndTime);
-
-                const double pred_seq = use_e2e ? r.seq_pair_e2e_makespan_ms : r.seq_pair_kernel_makespan_ms;
-                const double pred_conc = use_e2e ? r.conc_pair_e2e_makespan_ms : r.conc_pair_kernel_makespan_ms;
-                const double pred_imp =
-                    use_e2e ? r.e2e_makespan_improvement_pct : r.kernel_makespan_improvement_pct;
-                const double slow_a =
-                    use_e2e ? (match.swapped ? r.e2e_slowdown_b : r.e2e_slowdown_a)
-                            : (match.swapped ? r.kernel_slowdown_b : r.kernel_slowdown_a);
-                const double slow_b =
-                    use_e2e ? (match.swapped ? r.e2e_slowdown_a : r.e2e_slowdown_b)
-                            : (match.swapped ? r.kernel_slowdown_a : r.kernel_slowdown_b);
-                const double score =
-                    use_e2e ? r.e2e_compatibility_score : r.kernel_compatibility_score;
 
                 cand.predicted_seq_ms = pred_seq;
                 cand.predicted_conc_ms = pred_conc;
@@ -159,8 +310,11 @@ std::vector<SchedulingDecisionRecord> HeuristicScheduler::plan_decisions(
 
                 if (slow_a > policy_.max_slowdown_threshold || slow_b > policy_.max_slowdown_threshold) {
                     std::ostringstream oss;
-                    oss << std::fixed << std::setprecision(3)
-                        << "Slowdown limit exceeded (max(" << slow_a << ", " << slow_b
+                    oss << std::fixed << std::setprecision(3);
+                    if (!source_note.empty()) {
+                        oss << source_note << " | ";
+                    }
+                    oss << "Slowdown limit exceeded (max(" << slow_a << ", " << slow_b
                         << ") > " << policy_.max_slowdown_threshold << ")";
                     cand.action = "REJECT_PAIR";
                     cand.reason = oss.str();
@@ -170,8 +324,11 @@ std::vector<SchedulingDecisionRecord> HeuristicScheduler::plan_decisions(
 
                 if (pred_imp < policy_.min_makespan_improvement_pct) {
                     std::ostringstream oss;
-                    oss << std::fixed << std::setprecision(2)
-                        << "Predicted makespan improvement (" << pred_imp
+                    oss << std::fixed << std::setprecision(2);
+                    if (!source_note.empty()) {
+                        oss << source_note << " | ";
+                    }
+                    oss << "Predicted makespan improvement (" << pred_imp
                         << "%) < threshold (" << policy_.min_makespan_improvement_pct << "%)";
                     cand.action = "REJECT_PAIR";
                     cand.reason = oss.str();
@@ -187,8 +344,11 @@ std::vector<SchedulingDecisionRecord> HeuristicScheduler::plan_decisions(
                     best_imp = pred_imp;
                     cand.action = "CO_LOCATE";
                     std::ostringstream oss;
-                    oss << std::fixed << std::setprecision(2)
-                        << "Selected greedy compatible pair (" << optimization_metric_to_string(policy_.metric_target)
+                    oss << std::fixed << std::setprecision(2);
+                    if (!source_note.empty()) {
+                        oss << source_note << " | ";
+                    }
+                    oss << "Selected greedy compatible pair (" << optimization_metric_to_string(policy_.metric_target)
                         << " improvement=" << pred_imp << "%, score=" << std::setprecision(3) << score << ")";
                     cand.reason = oss.str();
                     best_decision = std::move(cand);

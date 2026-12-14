@@ -256,6 +256,65 @@ int main() {
                 ++failures;
             }
 
+            // 3. Zero-Calibration Contention Predictor tests (no compatibility CSV)
+            {
+                gpu_mgr::HeuristicPolicy zero_pol;
+                zero_pol.enable_zero_cal_fallback = true;
+                gpu_mgr::HeuristicScheduler zero_sched(zero_pol, {}, {});
+
+                const std::vector<gpu_mgr::WorkloadProfileConfig> small_comp_pair = {
+                    {"mm_s", gpu_mgr::WorkloadType::MatrixMultiplication, "small", 256, 256, 256, 0, 0, 0, 0, 0, 1, 2},
+                    {"rd_s", gpu_mgr::WorkloadType::ParallelReduction, "small", 0, 0, 0, 0, 0, 0, 0, 262147, 1, 2},
+                };
+                std::vector<std::vector<std::size_t>> z_small_groups;
+                const auto z_small_decs = zero_sched.plan_decisions(
+                    small_comp_pair, 1024ULL * 1024ULL * 1024ULL, z_small_groups);
+                if (!expect_true(z_small_groups.size() == 1 && z_small_groups[0].size() == 2,
+                                 "Zero-Cal should co-locate complementary small MatMul + Reduction")) {
+                    ++failures;
+                }
+                if (!expect_true(!z_small_decs.empty() && z_small_decs[0].action == "CO_LOCATE" &&
+                                     z_small_decs[0].reason.find("[Zero-Cal]") != std::string::npos,
+                                 "Zero-Cal decision should tag [Zero-Cal] explanation")) {
+                    ++failures;
+                }
+
+                const std::vector<gpu_mgr::WorkloadProfileConfig> large_harmful_pair = {
+                    {"mm_l", gpu_mgr::WorkloadType::MatrixMultiplication, "large", 2048, 2048, 2048, 0, 0, 0, 0, 0, 1, 2},
+                    {"rd_l", gpu_mgr::WorkloadType::ParallelReduction, "large", 0, 0, 0, 0, 0, 0, 0, 16777219, 1, 2},
+                };
+                std::vector<std::vector<std::size_t>> z_large_groups;
+                const auto z_large_decs = zero_sched.plan_decisions(
+                    large_harmful_pair, 4ULL * 1024ULL * 1024ULL * 1024ULL, z_large_groups);
+                if (!expect_true(z_large_groups.size() == 2 && z_large_decs[0].action == "REJECT_PAIR",
+                                 "Zero-Cal should REJECT asymmetric SM-saturating MatMul_Large + Reduction_Large")) {
+                    ++failures;
+                }
+
+                const std::vector<gpu_mgr::WorkloadProfileConfig> large_bw_pair = {
+                    {"va_l", gpu_mgr::WorkloadType::VectorAddition, "large", 0, 0, 0, 0, 0, 0, 0, 16777216, 1, 2},
+                    {"rd_l", gpu_mgr::WorkloadType::ParallelReduction, "large", 0, 0, 0, 0, 0, 0, 0, 16777219, 1, 2},
+                };
+                std::vector<std::vector<std::size_t>> z_bw_groups;
+                const auto z_bw_decs = zero_sched.plan_decisions(
+                    large_bw_pair, 4ULL * 1024ULL * 1024ULL * 1024ULL, z_bw_groups);
+                if (!expect_true(z_bw_groups.size() == 2 && z_bw_decs[0].action == "REJECT_PAIR",
+                                 "Zero-Cal should REJECT DRAM-contending VecAdd_Large + Reduction_Large")) {
+                    ++failures;
+                }
+
+                // Live GPU execution under Zero-Cal without compatibility CSV
+                gpu_mgr::SchedulerOptions z_opts = opts;
+                z_opts.results_dir.clear();
+                z_opts.profiling_csv_path.clear();
+                z_opts.compatibility_csv_path.clear();
+                const auto z_exec = zero_sched.execute(workloads, z_opts);
+                if (!expect_true(z_exec.all_validated && z_exec.outcomes.size() == 4,
+                                 "Zero-Cal live GPU execution failed")) {
+                    ++failures;
+                }
+            }
+
             std::filesystem::remove_all(temp_dir);
         }
 
